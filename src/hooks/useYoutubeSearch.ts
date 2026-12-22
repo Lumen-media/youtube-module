@@ -24,8 +24,12 @@ export function useYoutubeSearch(
 ): UseYoutubeSearchResult {
   const trimmed = query.trim();
   const urlId = trimmed && parseVideoId(trimmed);
-  const isUrlCase = !!urlId;
   const playlistId = parsePlaylistId(trimmed);
+
+  // If both video ID and playlist ID are present (e.g., watch?v=X&list=Y),
+  // prioritize playlist detection to show the "Add playlist to queue" option
+  const isPlaylistCase = !!playlistId;
+  const isUrlCase = !!urlId && !isPlaylistCase;
 
   const queryResult = useInfiniteQuery({
     queryKey: ['youtube-search', trimmed, apiKey, searchSource],
@@ -34,7 +38,7 @@ export function useYoutubeSearch(
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextPageToken,
-    enabled: !!trimmed && !isUrlCase && !playlistId && !!api,
+    enabled: !!trimmed && !isUrlCase && !isPlaylistCase && !!api,
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     refetchOnMount: false,
@@ -44,16 +48,16 @@ export function useYoutubeSearch(
 
   const directResult: YoutubeVideoResult | null = useMemo(
     () =>
-      urlId
+      isUrlCase
         ? {
-            videoId: urlId,
-            url: makeVideoUrl(urlId),
+            videoId: urlId!,
+            url: makeVideoUrl(urlId!),
             title: trimmed,
             channelTitle: '',
-            thumbnailUrl: `https://i.ytimg.com/vi/${urlId}/mqdefault.jpg`,
+            thumbnailUrl: `https://i.ytimg.com/vi/${urlId!}/mqdefault.jpg`,
           }
         : null,
-    [urlId, trimmed]
+    [isUrlCase, urlId, trimmed]
   );
 
   const results = useMemo(() => {
