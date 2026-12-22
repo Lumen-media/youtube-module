@@ -37,8 +37,8 @@ importers:
         specifier: ^0.12.4
         version: 0.12.4(vite@7.3.6(@types/node@22.20.1)(jiti@2.7.0)(lightningcss@1.32.0))
       '@lumen-media/module-sdk':
-        specifier: file:../module-sdk/packages/module-sdk
-        version: file:../module-sdk/packages/module-sdk(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+        specifier: ^0.18.0
+        version: 0.18.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@7.3.6(@types/node@22.20.1)(jiti@2.7.0)(lightningcss@1.32.0))
@@ -299,8 +299,8 @@ packages:
     peerDependencies:
       vite: '>=5'
 
-  '@lumen-media/module-sdk@file:../module-sdk/packages/module-sdk':
-    resolution: {directory: ../module-sdk/packages/module-sdk, type: directory}
+  '@lumen-media/module-sdk@0.18.0':
+    resolution: {integrity: sha512-3w/Kr8h1VU1B3Glp8TlwUw+oz7d1hfMZ8tTelMMAxg7FQvqilbRN7178vD1VDNTrtWu6KiECT0YvZyvCs6q/HA==}
     peerDependencies:
       react: '>=19'
       react-dom: '>=19'
@@ -1255,7 +1255,7 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  '@lumen-media/module-sdk@file:../module-sdk/packages/module-sdk(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
+  '@lumen-media/module-sdk@0.18.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)':
     dependencies:
       react: 19.2.8
       react-dom: 19.2.8(react@19.2.8)
