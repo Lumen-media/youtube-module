@@ -87,6 +87,7 @@ const ptBR: Record<string, string> = {
   addedPlaylistToQueue: 'Playlist adicionada à fila',
   addedPlaylistToLibrary: 'Playlist adicionada à biblioteca',
   playingPlaylist: 'Tocando playlist',
+  playlistFailed: 'Falha ao adicionar playlist',
   playPlaylistAction: 'Tocar playlist',
   playlistBadge: 'Playlist',
   playlistResultTitle: 'Playlist do YouTube',

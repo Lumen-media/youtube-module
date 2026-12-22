@@ -208,34 +208,58 @@ function YoutubeCommanderInner({
   // ── Playlist actions ────────────────────────────────────────────────
   const handlePlayPlaylist = useCallback(
     (playlist: YoutubePlaylistResult) => {
-      void host.queue.addUrl?.({ playlistUrl: playlist.url, position: 'end' });
       // When the URL contains a video (watch?v=X&list=Y), start from that video
       if (playlist.videoId) {
         host.player.play(makeVideoUrl(playlist.videoId));
       }
-      notify(t('playingPlaylist'), { id: `playlist-play:${playlist.playlistId}` });
+      void Promise.resolve(host.queue.addUrl?.({ playlistUrl: playlist.url, position: 'end' }))
+        .then(() => notify(t('playingPlaylist'), { id: `playlist-play:${playlist.playlistId}` }))
+        .catch(() =>
+          notify(t('playlistFailed'), {
+            level: 'error',
+            id: `playlist-error:${playlist.playlistId}`,
+          })
+        );
     },
     [host, notify]
   );
 
   const handleAddPlaylistToQueue = useCallback(
     (playlist: YoutubePlaylistResult, position: 'end' | 'next' = 'end') => {
-      void host.queue.addUrl?.({ playlistUrl: playlist.url, position });
-      notify(t('addedPlaylistToQueue'), {
-        id: `playlist-queue:${position}:${playlist.playlistId}`,
-      });
+      void Promise.resolve(host.queue.addUrl?.({ playlistUrl: playlist.url, position }))
+        .then(() =>
+          notify(t('addedPlaylistToQueue'), {
+            id: `playlist-queue:${position}:${playlist.playlistId}`,
+          })
+        )
+        .catch(() =>
+          notify(t('playlistFailed'), {
+            level: 'error',
+            id: `playlist-error:${playlist.playlistId}`,
+          })
+        );
     },
     [host, notify]
   );
 
   const handleAddPlaylistToLibrary = useCallback(
     (playlist: YoutubePlaylistResult) => {
-      void host.library.addUrl?.({
-        type: 'video',
-        url: playlist.url,
-        playlistUrl: playlist.url,
-      } as Parameters<NonNullable<LumenHost['library']['addUrl']>>[0]);
-      notify(t('addedPlaylistToLibrary'), { id: `playlist-library:${playlist.playlistId}` });
+      void Promise.resolve(
+        host.library.addUrl?.({
+          type: 'video',
+          url: playlist.url,
+          playlistUrl: playlist.url,
+        } as Parameters<NonNullable<LumenHost['library']['addUrl']>>[0])
+      )
+        .then(() =>
+          notify(t('addedPlaylistToLibrary'), { id: `playlist-library:${playlist.playlistId}` })
+        )
+        .catch(() =>
+          notify(t('playlistFailed'), {
+            level: 'error',
+            id: `playlist-error:${playlist.playlistId}`,
+          })
+        );
     },
     [host, notify]
   );

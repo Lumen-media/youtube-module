@@ -87,6 +87,7 @@ const en: Record<string, string> = {
   addedPlaylistToQueue: 'Playlist added to queue',
   addedPlaylistToLibrary: 'Playlist added to library',
   playingPlaylist: 'Playing playlist',
+  playlistFailed: 'Failed to add playlist',
   playPlaylistAction: 'Play playlist',
   playlistBadge: 'Playlist',
   playlistResultTitle: 'YouTube Playlist',
