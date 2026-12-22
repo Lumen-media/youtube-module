@@ -78,6 +78,24 @@ Type `youtube <query>` or `yt <query>` directly in the command palette to search
 
 Paste a YouTube URL (`youtube.com/watch`, `youtu.be`, `shorts`, `embed`) into the search field to instantly resolve and add the video.
 
+### Playlist Paste
+
+Paste a YouTube playlist URL into the search field. The module detects it and shows an "Add playlist to queue" button.
+
+| Key | Action |
+|-----|--------|
+| `Enter` | Add playlist to queue (end) |
+| `N` | Add playlist to queue (next) |
+| `L` | Add to library (future) |
+
+**How it works**: You paste the playlist URL → Module calls `host.queue.addUrl({ playlistUrl })` → Lumen expands the playlist using `yt-dlp` and adds all videos to the queue in seconds (no Google API key or quota required).
+
+**Tested**: Works with playlists of 500+ videos.
+
+### Batch Selection
+
+Hold `Ctrl` (or `Cmd` on macOS) and click multiple results to add them all to the queue with a single action. This batch support is handled in the module's React components via the `addUrlsToQueue` batch method.
+
 ## States
 
 | State | Behavior |
