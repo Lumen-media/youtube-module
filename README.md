@@ -43,6 +43,20 @@ Type `youtube <query>` or `yt <query>` directly in the command palette to skip t
 - In **Settings** (gear icon), choose the search source, region, language, safe search, and default action.
 - Add a Google API key for precise results and regional filtering — optional, the module works without it.
 
+## Playlist Support
+
+Drop a YouTube playlist URL into the Commander search. The module detects it and shows an "Add playlist to queue" button.
+
+| Key | Action |
+|---|---|
+| `Enter` | Add playlist to queue (end) |
+| `N` | Add playlist to queue (next) |
+| `L` | Add to library (future) |
+
+**How it works**: You paste the playlist URL → Module calls `host.queue.addUrl({ playlistUrl })` → Lumen expands the playlist using `yt-dlp` and adds all videos to the queue in seconds (no Google API key or quota required).
+
+**Tested**: Works with playlists of 500+ videos.
+
 ---
 
 Made for the [Lumen](https://github.com/Lumen-media/lumen) platform. MIT licensed — see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for technical details.
