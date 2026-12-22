@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { YoutubeApi } from '../youtube-api.js';
 import type { SearchError, YoutubePreferences, YoutubeVideoResult } from '../youtube-types.js';
-import { makeVideoUrl, parseVideoId, parsePlaylistId } from '../youtube-url.js';
+import { makeVideoUrl, parsePlaylistId, parseVideoId } from '../youtube-url.js';
 
 export interface UseYoutubeSearchResult {
   results: YoutubeVideoResult[];

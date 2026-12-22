@@ -118,9 +118,9 @@ export class YoutubeApi {
           throw err;
         }
         const status =
-            err && typeof err === 'object' && 'status' in err
-              ? (err as { status: unknown }).status
-              : undefined;
+          err && typeof err === 'object' && 'status' in err
+            ? (err as { status: unknown }).status
+            : undefined;
         if (status === 429 || status === 403) {
           this.demoteKey(key);
           continue;
@@ -270,31 +270,29 @@ export class YoutubeApi {
       this.net.request<{
         items: Array<{
           snippet: {
-          title: string;
-          description: string;
-          publishedAt: string;
-          channelId: string;
-          channelTitle: string;
-          thumbnails: {
-            medium?: { url: string };
-            default?: { url: string };
+            title: string;
+            description: string;
+            publishedAt: string;
+            channelId: string;
+            channelTitle: string;
+            thumbnails: {
+              medium?: { url: string };
+              default?: { url: string };
+            };
+            resourceId: { videoId: string };
           };
-          resourceId: { videoId: string };
-        };
           contentDetails: { videoId: string };
         }>;
-      }>(
-        {
-          method: 'GET',
-          url: 'https://www.googleapis.com/youtube/v3/playlistItems',
-          query: {
-            part: 'snippet,contentDetails',
-            playlistId,
-            maxResults: String(this.prefs.maxResults),
-            key,
-          },
-        }
-        )
+      }>({
+        method: 'GET',
+        url: 'https://www.googleapis.com/youtube/v3/playlistItems',
+        query: {
+          part: 'snippet,contentDetails',
+          playlistId,
+          maxResults: String(this.prefs.maxResults),
+          key,
+        },
+      })
     );
     const items = playlistResponse.items || [];
     const videoIds = items.map((item) => item.contentDetails.videoId).filter(Boolean);
@@ -332,7 +330,9 @@ export class YoutubeApi {
         durationSeconds: details?.contentDetails?.duration
           ? parseIsoDuration(details.contentDetails.duration)
           : undefined,
-        viewCount: details?.statistics?.viewCount ? Number(details.statistics.viewCount) : undefined,
+        viewCount: details?.statistics?.viewCount
+          ? Number(details.statistics.viewCount)
+          : undefined,
         liveBroadcastContent: 'none',
       };
       results.push(result);
