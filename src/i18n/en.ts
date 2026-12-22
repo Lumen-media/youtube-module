@@ -79,11 +79,15 @@ const en: Record<string, string> = {
   noResultsDescription: 'Try a different search term.',
   searchReady: 'Search YouTube',
   searchReadyDescription: 'Type a query above to search for videos.',
-
   today: 'Today',
   daysAgo: '{{count}}d ago',
   monthsAgo: '{{count}}mo ago',
   yearsAgo: '{{count}}y ago',
+
+  addedPlaylistToQueue: 'Playlist added to queue',
+  addPlaylistToQueue: 'Add Playlist to Queue',
+  playlistDetected: 'YouTube Playlist Detected',
+  playlistDetectedDescription: 'This is a playlist URL. The host will expand it and queue videos.',
 
   views: '{{count}} views',
 

@@ -79,11 +79,15 @@ const ptBR: Record<string, string> = {
   noResultsDescription: 'Tente um termo de busca diferente.',
   searchReady: 'Pesquisar YouTube',
   searchReadyDescription: 'Digite um termo acima para pesquisar vídeos.',
-
   today: 'Hoje',
   daysAgo: '{{count}}d atrás',
   monthsAgo: '{{count}} meses atrás',
   yearsAgo: '{{count}}a atrás',
+
+  addedPlaylistToQueue: 'Playlist adicionada à fila',
+  addPlaylistToQueue: 'Adicionar Playlist à Fila',
+  playlistDetected: 'Playlist do YouTube Detectada',
+  playlistDetectedDescription: 'Esta é uma URL de playlist. O Lumen expandirá e adicionará os vídeos à fila.',
 
   views: '{{count}} visualizações',
 

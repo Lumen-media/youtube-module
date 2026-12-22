@@ -8,7 +8,7 @@ import type {
   YoutubeVideoResponse,
   YoutubeVideoResult,
 } from './youtube-types.js';
-import { makeVideoUrl } from './youtube-url.js';
+import { makeVideoUrl, parsePlaylistId } from './youtube-url.js';
 
 function parseIsoDuration(iso: string): number {
   const match = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
@@ -98,7 +98,6 @@ export class YoutubeApi {
     makeRequest: (key: string) => Promise<NetResponse<T>>
   ): Promise<T> {
     const keys = this.assertKeys();
-
     for (const key of keys) {
       try {
         const res = await makeRequest(key);
@@ -119,9 +118,9 @@ export class YoutubeApi {
           throw err;
         }
         const status =
-          err && typeof err === 'object' && 'status' in err
-            ? (err as { status: unknown }).status
-            : undefined;
+            err && typeof err === 'object' && 'status' in err
+              ? (err as { status: unknown }).status
+              : undefined;
         if (status === 429 || status === 403) {
           this.demoteKey(key);
           continue;
@@ -131,7 +130,6 @@ export class YoutubeApi {
         throw searchErr;
       }
     }
-
     const quotaErr: SearchError = {
       type: 'quota_exceeded',
     };
@@ -188,15 +186,24 @@ export class YoutubeApi {
     nextPageToken?: string;
     prevPageToken?: string;
   }> {
+    // Playlist detection - just return empty results; the URL is sent to host via commander
+    const playlistId = parsePlaylistId(query);
+    if (playlistId && !pageToken) {
+      // Don't fetch videos via Google API - let the host expand the playlist
+      return {
+        results: [],
+        nextPageToken: undefined,
+        prevPageToken: undefined,
+      };
+    }
+    // Continue with normal search logic below
     if (this.#source === 'google') {
       return this.#googleSearch(query, pageToken);
     }
-
     if (this.#source === 'piped') {
       const result = await this.#piped.search(query);
       return { ...result, prevPageToken: undefined };
     }
-
     if (this.#keyOrder.length > 0) {
       try {
         return await this.#googleSearch(query, pageToken);
@@ -210,7 +217,6 @@ export class YoutubeApi {
         throw err;
       }
     }
-
     return this.#keylessSearch(query, pageToken);
   }
 
@@ -225,13 +231,10 @@ export class YoutubeApi {
     const searchResponse = await this.requestWithFallback((key) =>
       this.doSearch(query, pageToken, key)
     );
-
     if (!searchResponse.items?.length) {
       return { results: [] };
     }
-
     const videoIds = searchResponse.items.map((item) => item.id.videoId).filter(Boolean);
-
     const detailsMap = new Map<string, NonNullable<YoutubeVideoResponse['items']>[number]>();
     if (videoIds.length > 0) {
       try {
@@ -247,15 +250,93 @@ export class YoutubeApi {
         // details are optional; proceed without them
       }
     }
-
     const results = searchResponse.items.map((item) =>
       normalizeResult(item, detailsMap.get(item.id.videoId))
     );
-
     return {
       results,
       nextPageToken: searchResponse.nextPageToken,
       prevPageToken: searchResponse.prevPageToken,
     };
+  }
+
+  /**
+   * Recupera todos os vídeos de uma playlist do YouTube usando a API do Google.
+   * @param playlistId ID da playlist (ex: PLirAqAtl_h2qXhH3IOLxvc6IPAaR3tu5sG)
+   * @returns Array de resultados normalizados (YoutubeVideoResult)
+   */
+  public async getPlaylistVideos(playlistId: string): Promise<YoutubeVideoResult[]> {
+    const playlistResponse = await this.requestWithFallback((key) =>
+      this.net.request<{
+        items: Array<{
+          snippet: {
+          title: string;
+          description: string;
+          publishedAt: string;
+          channelId: string;
+          channelTitle: string;
+          thumbnails: {
+            medium?: { url: string };
+            default?: { url: string };
+          };
+          resourceId: { videoId: string };
+        };
+          contentDetails: { videoId: string };
+        }>;
+      }>(
+        {
+          method: 'GET',
+          url: 'https://www.googleapis.com/youtube/v3/playlistItems',
+          query: {
+            part: 'snippet,contentDetails',
+            playlistId,
+            maxResults: String(this.prefs.maxResults),
+            key,
+          },
+        }
+        )
+    );
+    const items = playlistResponse.items || [];
+    const videoIds = items.map((item) => item.contentDetails.videoId).filter(Boolean);
+    const detailsMap = new Map<string, NonNullable<YoutubeVideoResponse['items']>[number]>();
+    if (videoIds.length > 0) {
+      try {
+        const detailsResponse = await this.requestWithFallback((key) =>
+          this.doDetails(videoIds, key)
+        );
+        if (detailsResponse.items) {
+          for (const item of detailsResponse.items) {
+            detailsMap.set(item.id, item);
+          }
+        }
+      } catch {
+        // details are optional; proceed without them
+      }
+    }
+    const results: YoutubeVideoResult[] = [];
+    for (const item of items) {
+      const videoId = item.contentDetails.videoId;
+      if (!videoId) continue;
+      const { snippet } = item;
+      const details = detailsMap.get(videoId);
+      const result: YoutubeVideoResult = {
+        videoId,
+        url: makeVideoUrl(videoId),
+        title: snippet.title,
+        channelTitle: snippet.channelTitle,
+        channelId: snippet.channelId,
+        description: snippet.description,
+        thumbnailUrl: snippet.thumbnails.medium?.url ?? snippet.thumbnails.default?.url,
+        publishedAt: snippet.publishedAt,
+        durationIso: details?.contentDetails?.duration,
+        durationSeconds: details?.contentDetails?.duration
+          ? parseIsoDuration(details.contentDetails.duration)
+          : undefined,
+        viewCount: details?.statistics?.viewCount ? Number(details.statistics.viewCount) : undefined,
+        liveBroadcastContent: 'none',
+      };
+      results.push(result);
+    }
+    return results;
   }
 }

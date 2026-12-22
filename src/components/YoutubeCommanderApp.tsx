@@ -30,6 +30,7 @@ import { useYoutubeSearch } from '../hooks/useYoutubeSearch.js';
 import { t } from '../i18n.js';
 import { YoutubeApi } from '../youtube-api.js';
 import type { SearchError, YoutubePreferences, YoutubeVideoResult } from '../youtube-types.js';
+import { makePlaylistUrl } from '../youtube-url.js';
 import { ResultList } from './ResultList.js';
 import { SettingsView } from './SettingsView.js';
 import { YoutubeLogoIcon } from './YoutubeLogoIcon.js';
@@ -141,6 +142,21 @@ function YoutubeCommanderInner({
 
   const results = searchResult.results;
 
+  // Handle playlist detection: notify user and offer to add to queue
+  const playlistUrl = searchResult.playlistId ? makePlaylistUrl(searchResult.playlistId) : null;
+  const showPlaylistOptions =
+    !searchResult.isLoading &&
+    !searchResult.error &&
+    results.length === 0 &&
+    !!debouncedQuery.trim() &&
+    !!playlistUrl;
+
+  const handleAddPlaylistToQueue = useCallback(() => {
+    if (!playlistUrl) return;
+    host.queue.addUrl?.({ playlistUrl });
+    notify(t('addedPlaylistToQueue'), { id: 'playlist-queue' });
+  }, [playlistUrl, host, notify]);
+
   const handleBack = useCallback(() => {
     if (view === 'settings') {
       setView('search');
@@ -218,7 +234,7 @@ function YoutubeCommanderInner({
 
   const handleAddToLibrary = useCallback(
     (video: YoutubeVideoResult) => {
-      host.library.addUrl?.({ url: video.url, duration: video.durationSeconds });
+      host.library.addUrl?.({ type: 'video', url: video.url, duration: video.durationSeconds });
       notify(t('addedToLibrary', { title: video.title }), { id: `library:${video.videoId}` });
     },
     [host, notify]
@@ -483,12 +499,30 @@ function YoutubeCommanderInner({
           </div>
         )}
 
+        {showPlaylistOptions && (
+          <div className="p-4">
+            <Empty className="gap-2">
+              <Empty.EmptyMedia>
+                <Inbox size={24} aria-hidden="true" />
+              </Empty.EmptyMedia>
+              <Empty.EmptyHeader>
+                <Empty.EmptyTitle>{t('playlistDetected')}</Empty.EmptyTitle>
+                <Empty.EmptyDescription>{t('playlistDetectedDescription')}</Empty.EmptyDescription>
+              </Empty.EmptyHeader>
+              <Empty.EmptyContent>
+                <Button onClick={handleAddPlaylistToQueue}>{t('addPlaylistToQueue')}</Button>
+              </Empty.EmptyContent>
+            </Empty>
+          </div>
+        )}
+
         {!isOffline &&
           !searchResult.isLoading &&
           !searchResult.error &&
           !needsExplicitKey &&
           debouncedQuery.trim() &&
-          results.length === 0 && (
+          results.length === 0 &&
+          !playlistUrl && (
             <div className="p-4">
               <Empty>
                 <Empty.EmptyMedia>

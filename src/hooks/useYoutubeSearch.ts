@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { YoutubeApi } from '../youtube-api.js';
 import type { SearchError, YoutubePreferences, YoutubeVideoResult } from '../youtube-types.js';
-import { makeVideoUrl, parseVideoId } from '../youtube-url.js';
+import { makeVideoUrl, parseVideoId, parsePlaylistId } from '../youtube-url.js';
 
 export interface UseYoutubeSearchResult {
   results: YoutubeVideoResult[];
@@ -12,6 +12,8 @@ export interface UseYoutubeSearchResult {
   isFetchingNextPage: boolean;
   fetchNextPage: () => void;
   hasNextPage: boolean;
+  /** Playlist ID detected from the search query, if any. */
+  playlistId: string | null;
 }
 
 export function useYoutubeSearch(
@@ -23,6 +25,7 @@ export function useYoutubeSearch(
   const trimmed = query.trim();
   const urlId = trimmed && parseVideoId(trimmed);
   const isUrlCase = !!urlId;
+  const playlistId = parsePlaylistId(trimmed);
 
   const queryResult = useInfiniteQuery({
     queryKey: ['youtube-search', trimmed, apiKey, searchSource],
@@ -31,7 +34,7 @@ export function useYoutubeSearch(
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextPageToken,
-    enabled: !!trimmed && !isUrlCase && !!api,
+    enabled: !!trimmed && !isUrlCase && !playlistId && !!api,
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     refetchOnMount: false,
@@ -72,5 +75,6 @@ export function useYoutubeSearch(
     isFetchingNextPage: queryResult.isFetchingNextPage,
     fetchNextPage: queryResult.fetchNextPage,
     hasNextPage: !!queryResult.hasNextPage,
+    playlistId,
   };
 }
