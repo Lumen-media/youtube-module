@@ -85,10 +85,9 @@ const ptBR: Record<string, string> = {
   yearsAgo: '{{count}}a atrás',
 
   addedPlaylistToQueue: 'Playlist adicionada à fila',
-  addPlaylistToQueue: 'Adicionar Playlist à Fila',
-  playlistDetected: 'Playlist do YouTube Detectada',
-  playlistDetectedDescription:
-    'Esta é uma URL de playlist. O Lumen expandirá e adicionará os vídeos à fila.',
+  addPlaylistToQueue: 'Adicionar playlist à fila',
+  playlistDetected: 'Playlist detectada',
+  playlistDetectedDescription: 'Clique para adicionar todos os vídeos à fila',
 
   views: '{{count}} visualizações',
 

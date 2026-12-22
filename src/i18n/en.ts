@@ -85,9 +85,9 @@ const en: Record<string, string> = {
   yearsAgo: '{{count}}y ago',
 
   addedPlaylistToQueue: 'Playlist added to queue',
-  addPlaylistToQueue: 'Add Playlist to Queue',
-  playlistDetected: 'YouTube Playlist Detected',
-  playlistDetectedDescription: 'This is a playlist URL. The host will expand it and queue videos.',
+  addPlaylistToQueue: 'Add playlist to queue',
+  playlistDetected: 'Playlist detected',
+  playlistDetectedDescription: 'Click to add all videos to queue',
 
   views: '{{count}} views',
 
