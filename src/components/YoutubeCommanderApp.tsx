@@ -26,11 +26,15 @@ import {
 } from 'react';
 import { useDebounceValue, useEventListener } from 'usehooks-ts';
 import type { PreferencesStore } from '../data/preferences.js';
-import { useYoutubeSearch } from '../hooks/useYoutubeSearch.js';
+import {
+  type SearchItem,
+  useYoutubeSearch,
+  type YoutubePlaylistResult,
+} from '../hooks/useYoutubeSearch.js';
 import { t } from '../i18n.js';
 import { YoutubeApi } from '../youtube-api.js';
-import type { SearchError, YoutubePreferences, YoutubeVideoResult } from '../youtube-types.js';
-import { makePlaylistUrl } from '../youtube-url.js';
+import type { SearchError, YoutubePreferences } from '../youtube-types.js';
+import { makeVideoUrl } from '../youtube-url.js';
 import { ResultList } from './ResultList.js';
 import { SettingsView } from './SettingsView.js';
 import { YoutubeLogoIcon } from './YoutubeLogoIcon.js';
@@ -140,22 +144,14 @@ function YoutubeCommanderInner({
 
   const searchResult = useYoutubeSearch(api, debouncedQuery, prefs.apiKey, prefs.searchSource);
 
-  const results = searchResult.results;
-
-  // Handle playlist detection: notify user and offer to add to queue
-  const playlistUrl = searchResult.playlistId ? makePlaylistUrl(searchResult.playlistId) : null;
-  const showPlaylistOptions =
-    !searchResult.isLoading &&
-    !searchResult.error &&
-    results.length === 0 &&
-    !!debouncedQuery.trim() &&
-    !!playlistUrl;
-
-  const handleAddPlaylistToQueue = useCallback(() => {
-    if (!playlistUrl) return;
-    host.queue.addUrl?.({ playlistUrl });
-    notify(t('addedPlaylistToQueue'), { id: 'playlist-queue' });
-  }, [playlistUrl, host, notify]);
+  // Videos first, then the playlist card right below (when a playlist URL is pasted)
+  const items: SearchItem[] = useMemo(() => {
+    const list: SearchItem[] = searchResult.results.map((video) => ({ kind: 'video', video }));
+    if (searchResult.playlistResult) {
+      list.push({ kind: 'playlist', playlist: searchResult.playlistResult });
+    }
+    return list;
+  }, [searchResult.results, searchResult.playlistResult]);
 
   const handleBack = useCallback(() => {
     if (view === 'settings') {
@@ -209,73 +205,152 @@ function YoutubeCommanderInner({
     return () => setSearchTrailing(undefined);
   }, [setSearchTrailing, view]);
 
-  const handlePlay = useCallback(
-    (video: YoutubeVideoResult) => {
-      host.player.play(video.url);
+  // ── Playlist actions ────────────────────────────────────────────────
+  const handlePlayPlaylist = useCallback(
+    (playlist: YoutubePlaylistResult) => {
+      void host.queue.addUrl?.({ playlistUrl: playlist.url, position: 'end' });
+      // When the URL contains a video (watch?v=X&list=Y), start from that video
+      if (playlist.videoId) {
+        host.player.play(makeVideoUrl(playlist.videoId));
+      }
+      notify(t('playingPlaylist'), { id: `playlist-play:${playlist.playlistId}` });
     },
-    [host]
+    [host, notify]
   );
 
+  const handleAddPlaylistToQueue = useCallback(
+    (playlist: YoutubePlaylistResult, position: 'end' | 'next' = 'end') => {
+      void host.queue.addUrl?.({ playlistUrl: playlist.url, position });
+      notify(t('addedPlaylistToQueue'), {
+        id: `playlist-queue:${position}:${playlist.playlistId}`,
+      });
+    },
+    [host, notify]
+  );
+
+  const handleAddPlaylistToLibrary = useCallback(
+    (playlist: YoutubePlaylistResult) => {
+      void host.library.addUrl?.({
+        type: 'video',
+        url: playlist.url,
+        playlistUrl: playlist.url,
+      } as Parameters<NonNullable<LumenHost['library']['addUrl']>>[0]);
+      notify(t('addedPlaylistToLibrary'), { id: `playlist-library:${playlist.playlistId}` });
+    },
+    [host, notify]
+  );
+
+  // ── Unified item actions ────────────────────────────────────────────
   const handleAddToQueue = useCallback(
-    (video: YoutubeVideoResult) => {
+    (index: number) => {
+      const item = items[index];
+      if (!item) return;
+      if (item.kind === 'playlist') {
+        handleAddPlaylistToQueue(item.playlist, 'end');
+        return;
+      }
+      const video = item.video;
       host.queue.addUrl?.({ url: video.url, position: 'end', duration: video.durationSeconds });
       notify(t('addedToQueue', { title: video.title }), { id: `queue:${video.videoId}` });
     },
-    [host, notify]
+    [items, host, notify, handleAddPlaylistToQueue]
+  );
+
+  const handlePrimaryAction = useCallback(
+    (index: number) => {
+      const item = items[index];
+      if (!item) return;
+      if (item.kind === 'playlist') {
+        handlePlayPlaylist(item.playlist);
+      } else if (prefs.defaultAction === 'addToQueue') {
+        handleAddToQueue(index);
+      } else {
+        host.player.play(item.video.url);
+      }
+    },
+    [items, prefs.defaultAction, host, handlePlayPlaylist, handleAddToQueue]
   );
 
   const handleAddNext = useCallback(
-    (video: YoutubeVideoResult) => {
+    (index: number) => {
+      const item = items[index];
+      if (!item) return;
+      if (item.kind === 'playlist') {
+        handleAddPlaylistToQueue(item.playlist, 'next');
+        return;
+      }
+      const video = item.video;
       host.queue.addUrl?.({ url: video.url, position: 'next', duration: video.durationSeconds });
       notify(t('addedNext', { title: video.title }), { id: `next:${video.videoId}` });
     },
-    [host, notify]
+    [items, host, notify, handleAddPlaylistToQueue]
   );
 
   const handleAddToLibrary = useCallback(
-    (video: YoutubeVideoResult) => {
+    (index: number) => {
+      const item = items[index];
+      if (!item) return;
+      if (item.kind === 'playlist') {
+        handleAddPlaylistToLibrary(item.playlist);
+        return;
+      }
+      const video = item.video;
       host.library.addUrl?.({ type: 'video', url: video.url, duration: video.durationSeconds });
       notify(t('addedToLibrary', { title: video.title }), { id: `library:${video.videoId}` });
     },
-    [host, notify]
+    [items, host, notify, handleAddPlaylistToLibrary]
   );
 
-  const handleOpenExternal = useCallback((video: YoutubeVideoResult) => {
-    window.open(video.url, '_blank');
-  }, []);
+  const handleOpenExternal = useCallback(
+    (index: number) => {
+      const item = items[index];
+      if (!item) return;
+      window.open(item.kind === 'playlist' ? item.playlist.url : item.video.url, '_blank');
+    },
+    [items]
+  );
 
   const handleCopyUrl = useCallback(
-    async (video: YoutubeVideoResult) => {
+    async (index: number) => {
+      const item = items[index];
+      if (!item) return;
+      const url = item.kind === 'playlist' ? item.playlist.url : item.video.url;
       try {
-        await navigator.clipboard.writeText(video.url);
+        await navigator.clipboard.writeText(url);
         notify(t('copiedUrl'), { id: 'copy-url' });
       } catch {
         notify(t('copyFailed'), { level: 'error', id: 'copy-failed' });
       }
     },
-    [notify]
-  );
-
-  const handlePrimaryAction = useCallback(
-    (video: YoutubeVideoResult) => {
-      if (prefs.defaultAction === 'addToQueue') {
-        handleAddToQueue(video);
-      } else {
-        handlePlay(video);
-      }
-    },
-    [prefs.defaultAction, handleAddToQueue, handlePlay]
+    [items, notify]
   );
 
   const handleCtrlEnter = useCallback(
-    (video: YoutubeVideoResult) => {
+    (index: number) => {
+      const item = items[index];
+      if (!item) return;
+      if (item.kind === 'playlist') {
+        if (prefs.defaultAction === 'addToQueue') {
+          handlePlayPlaylist(item.playlist);
+        } else {
+          handleAddPlaylistToLibrary(item.playlist);
+        }
+        return;
+      }
       if (prefs.defaultAction === 'addToQueue') {
-        handlePlay(video);
+        host.player.play(item.video.url);
       } else {
-        handleAddToLibrary(video);
+        handleAddToLibrary(index);
       }
     },
-    [prefs.defaultAction, handlePlay, handleAddToLibrary]
+    [
+      items,
+      prefs.defaultAction,
+      handlePlayPlaylist,
+      handleAddPlaylistToLibrary,
+      host,
+      handleAddToLibrary,
+    ]
   );
 
   const handleKeyDownRef = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -295,13 +370,13 @@ function YoutubeCommanderInner({
       return;
     }
 
-    if (results.length === 0) return;
+    if (items.length === 0) return;
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       e.stopPropagation();
       shouldScrollRef.current = true;
-      handleSelectIndex(Math.min(selectedIndexRef.current + 1, results.length - 1));
+      handleSelectIndex(Math.min(selectedIndexRef.current + 1, items.length - 1));
       return;
     }
 
@@ -316,18 +391,18 @@ function YoutubeCommanderInner({
     const isInputFocused =
       document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA';
 
-    const video = results[selectedIndexRef.current];
-    if (!video) return;
+    const index = selectedIndexRef.current;
+    if (!items[index]) return;
 
     if (e.key === 'Enter') {
       e.preventDefault();
       e.stopPropagation();
       if (e.shiftKey) {
-        handleAddToQueue(video);
+        handleAddToQueue(index);
       } else if (e.ctrlKey || e.metaKey) {
-        handleCtrlEnter(video);
+        handleCtrlEnter(index);
       } else {
-        handlePrimaryAction(video);
+        handlePrimaryAction(index);
       }
       return;
     }
@@ -337,35 +412,35 @@ function YoutubeCommanderInner({
     if (e.key === 'q' || e.key === 'Q') {
       e.preventDefault();
       e.stopPropagation();
-      handleAddToQueue(video);
+      handleAddToQueue(index);
       return;
     }
 
     if (e.key === 'n' || e.key === 'N') {
       e.preventDefault();
       e.stopPropagation();
-      handleAddNext(video);
+      handleAddNext(index);
       return;
     }
 
     if (e.key === 'l' || e.key === 'L') {
       e.preventDefault();
       e.stopPropagation();
-      handleAddToLibrary(video);
+      handleAddToLibrary(index);
       return;
     }
 
     if (e.key === 'o' || e.key === 'O') {
       e.preventDefault();
       e.stopPropagation();
-      handleOpenExternal(video);
+      handleOpenExternal(index);
       return;
     }
 
     if (e.key === 'y' || e.key === 'Y') {
       e.preventDefault();
       e.stopPropagation();
-      handleCopyUrl(video);
+      handleCopyUrl(index);
       return;
     }
   };
@@ -382,10 +457,7 @@ function YoutubeCommanderInner({
   const hasKey = prefsStore.hasApiKey();
   const needsExplicitKey = prefs.searchSource === 'google' && !hasKey;
   const showEmptyState =
-    !searchResult.isLoading &&
-    !searchResult.error &&
-    results.length === 0 &&
-    !debouncedQuery.trim();
+    !searchResult.isLoading && !searchResult.error && items.length === 0 && !debouncedQuery.trim();
 
   if (view === 'settings') {
     return (
@@ -427,13 +499,13 @@ function YoutubeCommanderInner({
           </div>
         )}
 
-        {!isOffline && !searchResult.isLoading && !searchResult.error && results.length > 0 && (
+        {!isOffline && !searchResult.isLoading && !searchResult.error && items.length > 0 && (
           <div
             ref={scrollRef}
             className="h-full max-h-96 overflow-y-auto youtube-results-scrollbar"
           >
             <ResultList
-              results={results}
+              items={items}
               selectedIndex={selectedIndex}
               onSelectIndex={handleSelectIndex}
               scrollRef={scrollRef}
@@ -499,30 +571,12 @@ function YoutubeCommanderInner({
           </div>
         )}
 
-        {showPlaylistOptions && (
-          <div className="p-4">
-            <Empty className="gap-2">
-              <Empty.EmptyMedia>
-                <Inbox size={24} aria-hidden="true" />
-              </Empty.EmptyMedia>
-              <Empty.EmptyHeader>
-                <Empty.EmptyTitle>{t('playlistDetected')}</Empty.EmptyTitle>
-                <Empty.EmptyDescription>{t('playlistDetectedDescription')}</Empty.EmptyDescription>
-              </Empty.EmptyHeader>
-              <Empty.EmptyContent>
-                <Button onClick={handleAddPlaylistToQueue}>{t('addPlaylistToQueue')}</Button>
-              </Empty.EmptyContent>
-            </Empty>
-          </div>
-        )}
-
         {!isOffline &&
           !searchResult.isLoading &&
           !searchResult.error &&
           !needsExplicitKey &&
           debouncedQuery.trim() &&
-          results.length === 0 &&
-          !playlistUrl && (
+          items.length === 0 && (
             <div className="p-4">
               <Empty>
                 <Empty.EmptyMedia>

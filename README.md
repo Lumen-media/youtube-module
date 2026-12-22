@@ -45,15 +45,18 @@ Type `youtube <query>` or `yt <query>` directly in the command palette to skip t
 
 ## Playlist Support
 
-Drop a YouTube playlist URL into the Commander search. The module detects it and shows an "Add playlist to queue" button.
+Paste a YouTube playlist URL into the Commander search. When the URL includes a video (`watch?v=...&list=...`), the video appears as a normal result and a **Playlist card** appears right below it — with the same keyboard shortcuts as a video result:
 
-| Key | Action |
+| Key | Action on playlist card |
 |---|---|
-| `Enter` | Add playlist to queue (end) |
+| `Enter` | Play full playlist (enqueues all videos and starts from the pasted video, when present) |
+| `Q` / `Shift+Enter` | Add playlist to queue (end) |
 | `N` | Add playlist to queue (next) |
-| `L` | Add to library (future) |
+| `L` | Add playlist to library (virtual folder) |
+| `O` | Open playlist on YouTube |
+| `Y` | Copy playlist URL |
 
-**How it works**: You paste the playlist URL → Module calls `host.queue.addUrl({ playlistUrl })` → Lumen expands the playlist using `yt-dlp` and adds all videos to the queue in seconds (no Google API key or quota required).
+**How it works**: The module sends only the playlist URL (`host.queue.addUrl({ playlistUrl })` or `host.library.addUrl({ playlistUrl })`) → Lumen expands it using `yt-dlp --flat-playlist -J` and adds all videos to the queue or as a virtual folder in the media library (no Google API key or quota required).
 
 **Tested**: Works with playlists of 500+ videos.
 

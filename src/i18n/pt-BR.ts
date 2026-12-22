@@ -85,9 +85,11 @@ const ptBR: Record<string, string> = {
   yearsAgo: '{{count}}a atrás',
 
   addedPlaylistToQueue: 'Playlist adicionada à fila',
-  addPlaylistToQueue: 'Adicionar playlist à fila',
-  playlistDetected: 'Playlist detectada',
-  playlistDetectedDescription: 'Clique para adicionar todos os vídeos à fila',
+  addedPlaylistToLibrary: 'Playlist adicionada à biblioteca',
+  playingPlaylist: 'Tocando playlist',
+  playPlaylistAction: 'Tocar playlist',
+  playlistBadge: 'Playlist',
+  playlistResultTitle: 'Playlist do YouTube',
 
   views: '{{count}} visualizações',
 

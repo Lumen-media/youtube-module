@@ -80,15 +80,20 @@ Paste a YouTube URL (`youtube.com/watch`, `youtu.be`, `shorts`, `embed`) into th
 
 ### Playlist Paste
 
-Paste a YouTube playlist URL into the search field. The module detects it and shows an "Add playlist to queue" button.
+Paste a YouTube playlist URL into the search field. `useYoutubeSearch` returns both the direct video (when the URL has `v=`, e.g. `watch?v=X&list=Y`) and `playlistResult`. The results list renders the video row and, right below it, a **PlaylistCard** with the same keyboard shortcuts:
 
-| Key | Action |
-|-----|--------|
-| `Enter` | Add playlist to queue (end) |
+| Key | Action on playlist card |
+|-----|-------------------------|
+| `Enter` | Play full playlist (enqueues all videos + starts from pasted video) |
+| `Q` / `Shift+Enter` | Add playlist to queue (end) |
 | `N` | Add playlist to queue (next) |
-| `L` | Add to library (future) |
+| `L` | Add playlist to library (virtual folder `youtube-playlists/{id}`) |
+| `O` | Open on YouTube |
+| `Y` | Copy playlist URL |
 
-**How it works**: You paste the playlist URL → Module calls `host.queue.addUrl({ playlistUrl })` → Lumen expands the playlist using `yt-dlp` and adds all videos to the queue in seconds (no Google API key or quota required).
+A pure `youtube.com/playlist?list=...` URL renders just the PlaylistCard. Direct video titles are resolved via `resolveVideoMetadata()` (YouTube oEmbed — no API key/quota).
+
+**How it works**: Module sends only `playlistUrl` via `host.queue.addUrl({ playlistUrl })` or `host.library.addUrl({ playlistUrl })` → Lumen expands it using `yt-dlp --flat-playlist -J` and inserts all videos (queue or virtual library folder).
 
 **Tested**: Works with playlists of 500+ videos.
 
@@ -122,7 +127,8 @@ src/
 ├── components/
 │   ├── YoutubeCommanderApp   # Root Commander app (search + settings views)
 │   ├── ResultList            # Virtualized results list
-│   ├── ResultRow             # Single result row with thumbnail + metadata
+│   ├── ResultRow             # Single video result row with thumbnail + metadata
+│   ├── PlaylistCard          # Playlist card rendered below video results
 │   ├── SettingsView          # API key + preferences + source selector
 │   └── YoutubeLogoIcon       # YouTube SVG icon
 └── i18n/

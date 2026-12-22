@@ -178,6 +178,19 @@ export class YoutubeApi {
     }
   }
 
+  /** Resolves a video's title/channel via YouTube oEmbed (no API key or quota). */
+  async resolveVideoMetadata(videoId: string): Promise<{ title?: string; author?: string } | null> {
+    try {
+      const res = await this.net.request<{ title?: string; author_name?: string }>({
+        method: 'GET',
+        url: `https://www.youtube.com/oembed?url=${encodeURIComponent(makeVideoUrl(videoId))}&format=json`,
+      });
+      return res.ok ? { title: res.data.title, author: res.data.author_name } : null;
+    } catch {
+      return null;
+    }
+  }
+
   async search(
     query: string,
     pageToken?: string

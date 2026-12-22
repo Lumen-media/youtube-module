@@ -2,126 +2,76 @@
 
 ## Overview
 
-The `youtube-module` integrates with Lumen's playlist support to allow users to add YouTube playlists to the playback queue directly from the Commander search interface.
+The `youtube-module` integrates with Lumen's playlist support so users can play, queue, or save entire YouTube playlists directly from the Commander search interface — with the same keyboard shortcuts used for videos.
+
+## User Experience
+
+Paste a playlist URL into the Commander search field:
+
+- **`https://www.youtube.com/watch?v=X&list=Y`** — shows the video row for `X` (title resolved via oEmbed, no API quota) **and a Playlist card right below it**
+- **`https://www.youtube.com/playlist?list=Y`** — shows just the Playlist card
+
+The Playlist card looks like a video result (thumbnail with a "Playlist" badge, title, ID) and supports all the same actions:
+
+| Key | Action |
+|-----|--------|
+| `Enter` / click | Play full playlist (enqueues all videos; starts from the pasted video when present) |
+| `Q` / `Shift+Enter` | Add playlist to queue (end) |
+| `N` | Add playlist to queue (next) |
+| `L` | Add playlist to library (virtual folder `youtube-playlists/{playlist_id}`) |
+| `O` | Open playlist on YouTube |
+| `Y` | Copy playlist URL |
 
 ## Implementation
 
-### Search Detection
+### Detection (`src/hooks/useYoutubeSearch.ts`)
 
-When a YouTube playlist URL is entered in the Commander search:
-1. `useYoutubeSearch` detects playlist URLs via regex
-2. Returns `playlistId` instead of fetching videos via Google API
-3. UI shows "Add playlist to queue" button with playlist title
+`parseVideoId()` and `parsePlaylistId()` run independently, so both IDs can be detected from the same URL. Returns:
+- `results`: direct video result (if `v=` present) or text-search results
+- `playlistResult`: `{ playlistId, url, videoId?, thumbnailUrl? }` (if `list=` present)
+- `directVideoResult`: the pasted video
+
+`YoutubeApi.resolveVideoMetadata()` fetches the video title/author via `https://www.youtube.com/oembed` — zero Google API quota.
+
+### Unified Results List (`src/components/ResultList.tsx`)
+
+`SearchItem = { kind: 'video'; video } | { kind: 'playlist'; playlist }` lets the virtualized list render `ResultRow` for videos and `PlaylistCard` for playlists using a single `selectedIndex`, so arrow keys, mouse hover, and all shortcuts work identically.
+
+### Host Calls (`src/components/YoutubeCommanderApp.tsx`)
+
+- `host.queue.addUrl({ playlistUrl, position })` — enqueue/play playlist
+- `host.library.addUrl({ type: 'video', url, playlistUrl })` — create virtual folder in media library
+- `host.player.play(makeVideoUrl(videoId))` — start from the pasted video
+- `host.ui.notify(...)` — feedback toast (Lumen shows `toast.promise` with expansion progress)
 
 ### Key Files
 
 | File | Changes |
 |------|---------|
-| `src/youtube-url.ts` | Added `makePlaylistUrl()` and playlist URL regex |
-| `src/hooks/useYoutubeSearch.ts` | Returns `playlistId` when playlist URL detected |
-| `src/components/YoutubeCommanderApp.tsx` | Shows playlist options, calls `host.queue.addUrl({ playlistUrl })` |
-| `src/youtube-api.ts` | Skips Google API playlist fetch when playlist URL detected |
-
-### Flow
-
-```
-User pastes playlist URL in Commander
-        ↓
-useYoutubeSearch detects playlist (returns playlistId)
-        ↓
-YoutubeCommanderApp shows "Adicionar playlist à fila" button
-        ↓
-User clicks button → handleAddPlaylistToQueue()
-        ↓
-host.queue.addUrl({ playlistUrl }) → Lumen expands & inserts
-        ↓
-Toast promise shows progress → Done → Queue auto-refreshes
-```
-
-## Code Reference
-
-### Playlist URL Detection (youtube-url.ts)
-
-```typescript
-// Playlist ID regex: 34 chars [a-zA-Z0-9_-]
-export const PLAYLIST_ID_REGEX = /(?:youtube\.com|youtu\.be)\S*[?&]list=([a-zA-Z0-9_-]{34})/;
-
-export function extractPlaylistId(url: string): string | null {
-  const match = url.match(PLAYLIST_ID_REGEX);
-  return match ? match[1] : null;
-}
-
-export function makePlaylistUrl(playlistId: string): string {
-  return `https://www.youtube.com/playlist?list=${playlistId}`;
-}
-
-export function isPlaylistUrl(url: string): boolean {
-  return PLAYLIST_ID_REGEX.test(url);
-}
-```
-
-### Search Hook (useYoutubeSearch.ts)
-
-```typescript
-// Returns playlistId when playlist URL detected (no Google API call)
-return {
-  results,
-  isLoading,
-  error,
-  playlistId,        // NEW: set when input is playlist URL
-  // playlistVideos: removed (was fetching via Google API)
-};
-```
-
-### Commander UI (YoutubeCommanderApp.tsx)
-
-```typescript
-const [showPlaylistOptions, setShowPlaylistOptions] = useState(false);
-
-// When playlist detected:
-if (playlistId) {
-  setShowPlaylistOptions(true);
-}
-
-// Button handler:
-const handleAddPlaylistToQueue = () => {
-  const playlistUrl = makePlaylistUrl(playlistId);
-  host.queue.addUrl?.({ playlistUrl, position: 'end' });
-  setShowPlaylistOptions(false);
-};
-```
-
-## i18n Strings
-
-Added to `src/i18n/en.ts` and `src/i18n/pt-BR.ts` (alphabetical order):
-
-```typescript
-// en.ts
-"youtube.addPlaylistToQueue": "Add playlist to queue",
-"youtube.playlistDetected": "Playlist detected",
-"youtube.playlistTitle": "Playlist: {title}",
-
-// pt-BR.ts
-"youtube.addPlaylistToQueue": "Adicionar playlist à fila",
-"youtube.playlistDetected": "Playlist detectada",
-"youtube.playlistTitle": "Playlist: {title}",
-```
+| `src/youtube-url.ts` | `makePlaylistUrl()`, `parsePlaylistId()` |
+| `src/youtube-api.ts` | `resolveVideoMetadata()` (oEmbed) |
+| `src/hooks/useYoutubeSearch.ts` | Dual detection, `playlistResult`, `SearchItem` |
+| `src/components/PlaylistCard.tsx` | Playlist result card |
+| `src/components/ResultList.tsx` | Unified virtualized list (videos + playlists) |
+| `src/components/YoutubeCommanderApp.tsx` | Unified actions and keyboard shortcuts |
+| `src/i18n/en.ts`, `src/i18n/pt-BR.ts` | Playlist card labels and notifications |
 
 ## Version
 
-- **youtube-module**: `1.3.3` (commit `ac2817e`)
-- **Requires**: `@lumen-media/module-sdk@0.17.1+`, Lumen `0.5.7+`
+- **youtube-module**: `1.5.0`
+- **Requires**: `@lumen-media/module-sdk@0.18.0+` (with `playlistUrl` on `LibraryHostAPI.addUrl`), Lumen with playlist expansion support
 
 ## Testing
 
-1. Open Commander (Ctrl+K)
-2. Paste playlist URL: `https://www.youtube.com/watch?v=GD9BeVw_1WA&list=PLiPWKYfyuSUyO_MB5sKNSaBfFXJkcelJ7`
-3. Verify "Playlist detected" + "Add playlist to queue" button appears
-4. Click button → toast shows loading → done → queue populated with 563 videos
-5. Verify queue auto-refresh (no manual reload needed)
+1. Install the `.lumenpack` in Lumen (Settings → Modules → Install Module)
+2. Open Commander (Ctrl+K)
+3. Paste `https://www.youtube.com/watch?v=GD9BeVw_1WA&list=PLiPWKYfyuSUyO_MB5sKNSaBfFXJkcelJ7`
+4. Verify the video row (with real title) appears **and** the Playlist card appears right below it
+5. Navigate with `↓` to the Playlist card; test `Enter`, `Q`, `N`, `L`, `O`, `Y`
+6. Paste `https://www.youtube.com/playlist?list=PLiPWKYfyuSUyO_MB5sKNSaBfFXJkcelJ7` — verify only the Playlist card appears
 
 ## Notes
 
-- Google API quota is **not used** for playlist expansion (Lumen uses yt-dlp)
-- Module only sends the playlist URL; Lumen does all expansion
-- Batch support (Ctrl+click multi-select) handled separately in youtube-module repo
+- Google API quota is **not used** for playlist expansion (Lumen uses `yt-dlp --flat-playlist -J`)
+- Module only sends the playlist URL; Lumen does all expansion into queue / media library
+- Batch support (Ctrl+click multi-select) is handled in the module's React components

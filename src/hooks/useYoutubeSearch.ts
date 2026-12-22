@@ -1,8 +1,21 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { YoutubeApi } from '../youtube-api.js';
 import type { SearchError, YoutubePreferences, YoutubeVideoResult } from '../youtube-types.js';
-import { makeVideoUrl, parsePlaylistId, parseVideoId } from '../youtube-url.js';
+import { makePlaylistUrl, makeVideoUrl, parsePlaylistId, parseVideoId } from '../youtube-url.js';
+
+/** A playlist "result" rendered right after the videos when a playlist URL is pasted. */
+export interface YoutubePlaylistResult {
+  playlistId: string;
+  url: string;
+  /** Video from the `watch?v=...&list=...` URL, used for thumbnail and playback start. */
+  videoId?: string;
+  thumbnailUrl?: string;
+}
+
+export type SearchItem =
+  | { kind: 'video'; video: YoutubeVideoResult }
+  | { kind: 'playlist'; playlist: YoutubePlaylistResult };
 
 export interface UseYoutubeSearchResult {
   results: YoutubeVideoResult[];
@@ -12,8 +25,10 @@ export interface UseYoutubeSearchResult {
   isFetchingNextPage: boolean;
   fetchNextPage: () => void;
   hasNextPage: boolean;
-  /** Playlist ID detected from the search query, if any. */
-  playlistId: string | null;
+  /** Playlist info when a playlist URL was detected in the query. */
+  playlistResult: YoutubePlaylistResult | null;
+  /** The direct video result when a video URL was pasted. */
+  directVideoResult: YoutubeVideoResult | null;
 }
 
 export function useYoutubeSearch(
@@ -26,10 +41,11 @@ export function useYoutubeSearch(
   const urlId = trimmed && parseVideoId(trimmed);
   const playlistId = parsePlaylistId(trimmed);
 
-  // If both video ID and playlist ID are present (e.g., watch?v=X&list=Y),
-  // prioritize playlist detection to show the "Add playlist to queue" option
-  const isPlaylistCase = !!playlistId;
-  const isUrlCase = !!urlId && !isPlaylistCase;
+  const hasVideoId = !!urlId;
+  const hasPlaylistId = !!playlistId;
+
+  // Pure URL case (video and/or playlist): no text search is performed
+  const isUrlOnlyCase = hasVideoId || hasPlaylistId;
 
   const queryResult = useInfiniteQuery({
     queryKey: ['youtube-search', trimmed, apiKey, searchSource],
@@ -38,7 +54,7 @@ export function useYoutubeSearch(
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextPageToken,
-    enabled: !!trimmed && !isUrlCase && !isPlaylistCase && !!api,
+    enabled: !!trimmed && !isUrlOnlyCase && !!api,
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     refetchOnMount: false,
@@ -46,22 +62,43 @@ export function useYoutubeSearch(
     refetchOnReconnect: false,
   });
 
-  const directResult: YoutubeVideoResult | null = useMemo(
+  const oembed = useQuery({
+    queryKey: ['youtube-oembed', urlId],
+    queryFn: () => api!.resolveVideoMetadata(urlId!),
+    enabled: hasVideoId && !!api,
+    staleTime: Infinity,
+    retry: false,
+  });
+
+  const directVideoResult: YoutubeVideoResult | null = useMemo(
     () =>
-      isUrlCase
+      hasVideoId
         ? {
             videoId: urlId!,
             url: makeVideoUrl(urlId!),
-            title: trimmed,
-            channelTitle: '',
+            title: oembed.data?.title ?? makeVideoUrl(urlId!),
+            channelTitle: oembed.data?.author ?? '',
             thumbnailUrl: `https://i.ytimg.com/vi/${urlId!}/mqdefault.jpg`,
           }
         : null,
-    [isUrlCase, urlId, trimmed]
+    [hasVideoId, urlId, oembed.data]
+  );
+
+  const playlistResult: YoutubePlaylistResult | null = useMemo(
+    () =>
+      hasPlaylistId
+        ? {
+            playlistId: playlistId!,
+            url: makePlaylistUrl(playlistId!),
+            videoId: urlId || undefined,
+            thumbnailUrl: urlId ? `https://i.ytimg.com/vi/${urlId}/mqdefault.jpg` : undefined,
+          }
+        : null,
+    [hasPlaylistId, playlistId, urlId]
   );
 
   const results = useMemo(() => {
-    if (directResult) return [directResult];
+    if (directVideoResult) return [directVideoResult];
     const all = queryResult.data?.pages.flatMap((p) => p.results) ?? [];
     const seen = new Set<string>();
     return all.filter((r) => {
@@ -69,7 +106,7 @@ export function useYoutubeSearch(
       seen.add(r.videoId);
       return true;
     });
-  }, [directResult, queryResult.data?.pages]);
+  }, [directVideoResult, queryResult.data?.pages]);
 
   return {
     results,
@@ -79,6 +116,7 @@ export function useYoutubeSearch(
     isFetchingNextPage: queryResult.isFetchingNextPage,
     fetchNextPage: queryResult.fetchNextPage,
     hasNextPage: !!queryResult.hasNextPage,
-    playlistId,
+    playlistResult,
+    directVideoResult,
   };
 }
